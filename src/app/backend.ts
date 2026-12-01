@@ -18,6 +18,11 @@ export interface Backend {
   read(path: string): Promise<Uint8Array>
   readRange(path: string, offset: number, length: number): Promise<Uint8Array>
   save(input: string, what: string, ext: string, bytes: Uint8Array): Promise<Saved>
+  /** Reserves an empty result file, for results written in pieces (video and audio). */
+  createOutput(input: string, what: string, ext: string): Promise<Saved>
+  writeAt(path: string, offset: number, bytes: Uint8Array): Promise<void>
+  /** Removes a half-written result after a cancel or an error. */
+  discard(path: string): Promise<void>
   reveal(path: string): Promise<void>
   open(path: string): Promise<void>
   imageInfo(bytes: Uint8Array): Promise<{ width: number; height: number; format: string }>
@@ -51,6 +56,9 @@ export function tauriBackend(): Backend {
     read: async (path) => asBytes(await call('read_file', { path })),
     readRange: async (path, offset, len) => asBytes(await call('read_range', { path, offset, len })),
     save: (input, what, ext, bytes) => call('save_output', bytes, { 'x-input': enc(input), 'x-what': enc(what), 'x-ext': enc(ext) }),
+    createOutput: (input, what, ext) => call('create_output', { input, what, ext }),
+    writeAt: (path, offset, bytes) => call('write_output_at', bytes, { 'x-path': enc(path), 'x-offset': String(offset) }),
+    discard: (path) => call('discard_output', { path }),
     reveal: (path) => call('reveal', { path }),
     open: (path) => call('open_file', { path }),
     imageInfo: (bytes) => call('image_info', bytes),
@@ -86,6 +94,14 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}): Backend &
   const saved: { input: string; what: string; ext: string; path: string }[] = []
   let dropCb: ((paths: string[]) => void) | null = null
   const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p
+  const save = async (input: string, what: string, ext: string, bytes: Uint8Array) => {
+    const dir = input.includes('/') ? input.slice(0, input.lastIndexOf('/') + 1) : ''
+    const stem = nameOf(input).replace(/\.[^.]+$/, '')
+    const path = `${dir}${stem}${what ? ` (${what})` : ''}.${ext}`
+    store.set(path, bytes)
+    saved.push({ input, what, ext, path })
+    return { path, fellBack: false }
+  }
   return {
     files: store,
     saved,
@@ -100,14 +116,19 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}): Backend &
       return b
     },
     readRange: async (path, offset, len) => (store.get(path) ?? new Uint8Array()).slice(offset, offset + len),
-    save: async (input, what, ext, bytes) => {
-      const dir = input.includes('/') ? input.slice(0, input.lastIndexOf('/') + 1) : ''
-      const stem = nameOf(input).replace(/\.[^.]+$/, '')
-      const path = `${dir}${stem}${what ? ` (${what})` : ''}.${ext}`
-      store.set(path, bytes)
-      saved.push({ input, what, ext, path })
-      return { path, fellBack: false }
+    save: (input, what, ext, bytes) => save(input, what, ext, bytes),
+    createOutput: async (input, what, ext) => {
+      const r = await save(input, what, ext, new Uint8Array())
+      return r
     },
+    writeAt: async (path, offset, bytes) => {
+      const old = store.get(path) ?? new Uint8Array()
+      const next = new Uint8Array(Math.max(old.length, offset + bytes.length))
+      next.set(old)
+      next.set(bytes, offset)
+      store.set(path, next)
+    },
+    discard: async (path) => { store.delete(path) },
     reveal: async () => {},
     open: async () => {},
     imageInfo: async () => ({ width: 100, height: 100, format: 'jpeg' }),

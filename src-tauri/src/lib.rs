@@ -46,6 +46,43 @@ async fn save_output(request: Request<'_>) -> Result<files::Saved, String> {
     files::save_beside(Path::new(&input), &what, &ext, bytes, &files::fallback_dir())
 }
 
+/// Result files Hexdrop created this session. Piecewise writes and discards are only allowed
+/// into these, so the window can never write over someone's own file.
+#[derive(Default)]
+struct Outputs(std::sync::Mutex<std::collections::HashSet<std::path::PathBuf>>);
+
+#[tauri::command]
+fn create_output(state: tauri::State<Outputs>, input: String, what: String, ext: String) -> Result<files::Saved, String> {
+    let saved = files::create_beside(Path::new(&input), &what, &ext, &files::fallback_dir())?;
+    state.0.lock().unwrap().insert(saved.path.clone().into());
+    Ok(saved)
+}
+
+#[tauri::command]
+async fn write_output_at(state: tauri::State<'_, Outputs>, request: Request<'_>) -> Result<(), String> {
+    let header = |k: &str| -> Result<String, String> {
+        let v = request.headers().get(k).ok_or_else(|| format!("missing {k}"))?;
+        percent_decode(v.to_str().map_err(|e| e.to_string())?)
+    };
+    let path = std::path::PathBuf::from(header("x-path")?);
+    let offset: u64 = header("x-offset")?.parse().map_err(|_| "bad offset".to_string())?;
+    if !state.0.lock().unwrap().contains(&path) {
+        return Err("Hexdrop can only write to files it created".into());
+    }
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected file bytes".into()) };
+    files::write_at(&path, offset, bytes)
+}
+
+/// Deletes a half-written result after a cancel or an error.
+#[tauri::command]
+fn discard_output(state: tauri::State<Outputs>, path: String) -> Result<(), String> {
+    let path = std::path::PathBuf::from(path);
+    if !state.0.lock().unwrap().remove(&path) {
+        return Err("Hexdrop can only remove files it created".into());
+    }
+    std::fs::remove_file(&path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn reveal(path: String) -> Result<(), String> {
     files::reveal(Path::new(&path))
@@ -102,11 +139,15 @@ fn percent_decode(s: &str) -> Result<String, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(Outputs::default())
         .invoke_handler(tauri::generate_handler![
             file_meta,
             read_file,
             read_range,
             save_output,
+            create_output,
+            write_output_at,
+            discard_output,
             reveal,
             open_file,
             image_info,

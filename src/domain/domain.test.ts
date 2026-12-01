@@ -133,3 +133,13 @@ describe('video sizing', () => {
     expect(evenFit(641, 361, 1280)).toEqual([640, 360])
   })
 })
+
+describe('video size limits', () => {
+  it('says the smallest target worth trying for a length of video', async () => {
+    const { minTargetBytes, durationText } = await import('./media')
+    // (150 kbps video + 96 kbps audio) × 100 s ÷ 8, plus container room, rounded up to 0.1 MB
+    expect(minTargetBytes(100, 96_000)).toBe(3_200_000)
+    expect(durationText(83)).toBe('1:23')
+    expect(durationText(3725)).toBe('1:02:05')
+  })
+})

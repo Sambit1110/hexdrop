@@ -53,6 +53,19 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<String, String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Reserves an empty result file beside `input` (or in `fallback`), for results written in pieces.
+pub fn create_beside(input: &Path, what: &str, ext: &str, fallback: &Path) -> Result<Saved, String> {
+    save_beside(input, what, ext, &[], fallback)
+}
+
+/// Writes `bytes` at `offset` inside an existing file, growing it if needed.
+pub fn write_at(path: &Path, offset: u64, bytes: &[u8]) -> Result<(), String> {
+    use std::io::{Seek, SeekFrom};
+    let mut f = OpenOptions::new().write(true).open(path).map_err(|e| e.to_string())?;
+    f.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+    f.write_all(bytes).map_err(|e| e.to_string())
+}
+
 /// The folder results go to when the original's folder can't be written.
 pub fn fallback_dir() -> PathBuf {
     dirs::download_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir)
@@ -149,6 +162,21 @@ mod tests {
         assert!(saved.path.ends_with("scan.final (compressed).pdf"));
         assert_eq!(fs::read(&saved.path).unwrap(), b"smaller");
         assert_eq!(fs::read(&input).unwrap(), b"original");
+    }
+
+    #[test]
+    fn creates_an_empty_result_then_fills_it_in_any_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("clip.mov");
+        fs::write(&input, b"video").unwrap();
+        let saved = create_beside(&input, "compressed", "mp4", Path::new("/nonexistent")).unwrap();
+        assert!(saved.path.ends_with("clip (compressed).mp4"));
+        assert_eq!(fs::read(&saved.path).unwrap(), b"");
+        write_at(Path::new(&saved.path), 4, b"5678").unwrap();
+        write_at(Path::new(&saved.path), 0, b"1234").unwrap();
+        assert_eq!(fs::read(&saved.path).unwrap(), b"12345678");
+        // the name is taken now, so the next result gets a new one
+        assert!(create_beside(&input, "compressed", "mp4", Path::new("/nonexistent")).unwrap().path.ends_with("clip (compressed 2).mp4"));
     }
 
     #[cfg(unix)]

@@ -86,9 +86,9 @@ export function useRun() {
 }
 
 /** The panel every tool sits in: title, options, then the action button. */
-export function ToolShell({ title, hint, children, action, onRun, running, progress, error, disabled, footnote }: {
+export function ToolShell({ title, hint, children, action, onRun, running, progress, error, disabled, footnote, onCancel }: {
   title: string; hint?: string; children?: ReactNode; action: string; onRun(): void
-  running: boolean; progress?: number | null; error?: string | null; disabled?: boolean; footnote?: ReactNode
+  running: boolean; progress?: number | null; error?: string | null; disabled?: boolean; footnote?: ReactNode; onCancel?(): void
 }) {
   return (
     <section aria-label={title} className="flex flex-col gap-6">
@@ -110,6 +110,7 @@ export function ToolShell({ title, hint, children, action, onRun, running, progr
             <span className="ui tnum text-[var(--muted)]">{Math.round(progress * 100)}%</span>
           </div>
         )}
+        {running && onCancel && <button type="button" className="btn h-9" onClick={onCancel}>Stop</button>}
         {!running && footnote && <div className="text-[12.5px] text-[var(--muted)]">{footnote}</div>}
       </div>
     </section>

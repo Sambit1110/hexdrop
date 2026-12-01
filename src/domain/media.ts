@@ -22,3 +22,17 @@ export function evenFit(w: number, h: number, maxSide: number): [number, number]
   }
   return [even(w), even(h)]
 }
+
+/** The smallest file size worth asking for: anything less would fall below a watchable bitrate. */
+export function minTargetBytes(durationSec: number, audioBps: number): number {
+  const bytes = (((MIN_VIDEO_BPS + audioBps) / (1 - CONTAINER_SHARE)) * durationSec) / 8
+  return Math.ceil(bytes / 100_000) * 100_000
+}
+
+export function durationText(sec: number): string {
+  const s = Math.round(sec)
+  const two = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`
+}
