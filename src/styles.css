@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bone: #ecebe7;
+  --color-paper: #f6f5f2;
+  --color-soot: #151413;
+  --color-graphite: #34332f;
+  --color-ash: #8f8d88;
+  --color-line: #cdcbc5;
+  --color-indigo: #7f8cf0;
+
+  --font-display: 'Marcellus', ui-serif, Georgia, serif;
+  --font-ui: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Light by default; dark when the system asks. Components use these tokens, never raw colours. */
+@layer base {
+  :root {
+    --bg: var(--color-bone);
+    --surface: var(--color-paper);
+    --raised: #ffffff;
+    --fg: var(--color-graphite);
+    --muted: #6b6964;
+    --rule: var(--color-line);
+    --accent: #5b66d6;
+    --accent-soft: #e4e6fb;
+    --on-accent: #ffffff;
+    --good: #2f7d5b;
+    --good-soft: #dcefe5;
+    --bad: #b2412f;
+    --bad-soft: #f6e0db;
+    --scrim: rgba(21, 20, 19, 0.45);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121110;
+      --surface: #1b1a18;
+      --raised: #23221f;
+      --fg: #ecebe7;
+      --muted: #a3a19b;
+      --rule: #34332f;
+      --accent: #8f9af5;
+      --accent-soft: #262a4a;
+      --on-accent: #121110;
+      --good: #6cc59a;
+      --good-soft: #1d3329;
+      --bad: #ee8a78;
+      --bad-soft: #3a211c;
+      --scrim: rgba(0, 0, 0, 0.6);
+      color-scheme: dark;
+    }
+  }
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  input, textarea, [data-selectable] { user-select: text; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@utility ui {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@utility tnum { font-variant-numeric: tabular-nums; }
+@utility display { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.01em; }

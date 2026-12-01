@@ -1,0 +1,144 @@
+name: Release
+
+# Push a tag like v0.1.0 to build Hexdrop for Mac, Windows and Linux and publish a GitHub Release.
+# Each installer is uploaded under a stable name so the website can link to
+# https://github.com/Sambit1110/hexdrop/releases/latest/download/<asset>.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft release
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cat > notes.md <<'EOF'
+          Hexdrop: drop a file, do anything with it. Compress, convert, merge and resize PDFs, photos, videos and audio, make photos and signatures fit exam and job forms, hide Aadhaar and PAN numbers before you share a document, and pull text out of scans. Fully offline: your files never leave your computer.
+
+          **Download:** `Hexdrop-mac.dmg` (Apple silicon and Intel), `Hexdrop-windows-setup.exe`, and for Linux `Hexdrop-linux.deb` (Ubuntu and Debian, small) or `Hexdrop-linux.AppImage` (any distribution).
+
+          **First launch.** Hexdrop is not code-signed yet, so your computer asks once:
+          - **Mac:** "Apple could not verify…". Open System Settings → Privacy & Security → **Open Anyway** (one time).
+          - **Windows:** "Windows protected your PC". Click **More info** → **Run anyway** (one time).
+
+          This is a beta. Ideas and bugs are welcome on the Issues tab.
+          EOF
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --draft --title "Hexdrop v${VERSION} (Beta)" --notes-file notes.md
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac
+            platform: macos-latest
+            args: --target universal-apple-darwin --bundles dmg
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            installer: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            asset: Hexdrop-mac.dmg
+          - name: Windows
+            platform: windows-latest
+            args: --bundles nsis
+            rust-targets: ''
+            installer: src-tauri/target/release/bundle/nsis/*-setup.exe
+            asset: Hexdrop-windows-setup.exe
+          - name: Linux
+            platform: ubuntu-22.04
+            args: --bundles appimage,deb
+            rust-targets: ''
+            installer: src-tauri/target/release/bundle/appimage/*.AppImage
+            asset: Hexdrop-linux.AppImage
+            extra-installer: src-tauri/target/release/bundle/deb/*.deb
+            extra-asset: Hexdrop-linux.deb
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux build dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Hexdrop
+        uses: tauri-apps/tauri-action@v0
+        with:
+          args: ${{ matrix.args }}
+
+      - name: Smoke test (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "src-tauri\target\release\hexdrop.exe" -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { Write-Error "Hexdrop exited early (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "Hexdrop stayed up for 8 seconds"
+
+      - name: Upload installer as ${{ matrix.asset }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=( ${{ matrix.installer }} )
+          if [ "${#files[@]}" -ne 1 ] || [ ! -f "${files[0]}" ]; then
+            echo "Expected exactly one installer, found: ${files[*]}"; exit 1
+          fi
+          mkdir -p out
+          cp "${files[0]}" "out/${{ matrix.asset }}"
+          ls -l out
+          gh release upload "$GITHUB_REF_NAME" "out/${{ matrix.asset }}" --clobber
+
+      - name: Upload ${{ matrix.extra-asset }}
+        if: matrix.extra-asset != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=( ${{ matrix.extra-installer }} )
+          if [ "${#files[@]}" -ne 1 ] || [ ! -f "${files[0]}" ]; then
+            echo "Expected exactly one installer, found: ${files[*]}"; exit 1
+          fi
+          cp "${files[0]}" "out/${{ matrix.extra-asset }}"
+          gh release upload "$GITHUB_REF_NAME" "out/${{ matrix.extra-asset }}" --clobber
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
