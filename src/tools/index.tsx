@@ -1,0 +1,20 @@
+import type { ComponentType } from 'react'
+import type { ToolProps } from '@/app/types'
+import type { ActionId } from '@/domain/actions'
+import { CompressImageTool, ConvertImageTool, CropImageTool, ResizeImageTool } from './imageTools'
+import { CompressPdfTool, PdfToImagesTool } from './pdfCompress'
+import { DeleteTool, ImagesToPdfTool, MergeTool, RotateTool, SplitTool } from './pdfTools'
+
+export const TOOLS: Partial<Record<ActionId, ComponentType<ToolProps>>> = {
+  'pdf-compress': CompressPdfTool,
+  'pdf-merge': MergeTool,
+  'pdf-split': SplitTool,
+  'pdf-delete': DeleteTool,
+  'pdf-rotate': RotateTool,
+  'pdf-to-images': PdfToImagesTool,
+  'images-to-pdf': ImagesToPdfTool,
+  'img-compress': CompressImageTool,
+  'img-resize': ResizeImageTool,
+  'img-crop': CropImageTool,
+  'img-convert': ConvertImageTool,
+}

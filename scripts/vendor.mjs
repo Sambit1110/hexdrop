@@ -1,6 +1,6 @@
 // Copies the OCR engine and English language data out of node_modules into public/vendor,
 // so Hexdrop loads them from inside the app and never from the internet.
-import { copyFileSync, mkdirSync, existsSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,9 +17,17 @@ const files = [
   [nm('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'), out('tesseract/lang/eng.traineddata.gz')],
 ]
 
+// pdf.js: character maps (Indian and East Asian fonts), the 14 standard fonts, colour profiles,
+// and the WebAssembly decoders for JPEG 2000 and JBIG2 images common in scanned PDFs
+const dirs = ['cmaps', 'standard_fonts', 'iccs', 'wasm'].map((d) => [nm(`pdfjs-dist/${d}`), out(`pdfjs/${d}`)])
+
 for (const [from, to] of files) {
   if (!existsSync(from)) throw new Error(`Missing ${from}. Run npm install.`)
   mkdirSync(dirname(to), { recursive: true })
   copyFileSync(from, to)
 }
-console.log(`vendor: copied ${files.length} files to public/vendor`)
+for (const [from, to] of dirs) {
+  if (!existsSync(from)) throw new Error(`Missing ${from}. Run npm install.`)
+  cpSync(from, to, { recursive: true })
+}
+console.log(`vendor: copied ${files.length} files and ${dirs.length} folders to public/vendor`)
