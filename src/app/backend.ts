@@ -28,6 +28,8 @@ export interface Backend {
   imageInfo(bytes: Uint8Array): Promise<{ width: number; height: number; format: string }>
   image(bytes: Uint8Array, job: ImageJob): Promise<ImageResult>
   pickFiles(): Promise<string[]>
+  /** Files Hexdrop was opened with. */
+  initialFiles(): Promise<string[]>
   /** Calls back with dropped paths; `hovering` drives the drop overlay. Returns an unsubscribe. */
   onDrop(cb: (paths: string[]) => void, hovering: (on: boolean) => void): () => void
 }
@@ -67,6 +69,7 @@ export function tauriBackend(): Backend {
       const head = new DataView(reply.buffer, reply.byteOffset, 16)
       return { width: head.getUint32(0, true), height: head.getUint32(4, true), quality: head.getUint32(8, true), bytes: reply.slice(16) }
     },
+    initialFiles: () => call('initial_files'),
     pickFiles: async () => {
       const { open } = await import('@tauri-apps/plugin-dialog')
       const picked = await open({ multiple: true, directory: false })
@@ -137,6 +140,7 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}): Backend &
       width: job.resize?.width ?? 100, height: job.resize?.height ?? 100, quality: job.quality ?? 85,
     }),
     pickFiles: async () => [],
+    initialFiles: async () => [],
     onDrop: (cb) => { dropCb = cb; return () => { dropCb = null } },
   }
 }

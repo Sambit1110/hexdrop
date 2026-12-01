@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Capability for the Hexdrop main window",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", "core:window:allow-set-content-protected"]
 }

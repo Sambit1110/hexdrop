@@ -73,7 +73,12 @@ export async function convert(backend: Backend, item: Item, recipe: Recipe, prog
     const w0 = info.width ?? 1280
     const h0 = info.height ?? 720
     let maxSide = recipe.kind === 'mp4' ? Math.max(w0, h0) : 1280
-    let bitrate = recipe.kind === 'mp4' ? Math.min(8_000_000, Math.round(w0 * h0 * 30 * 0.1)) : 1_500_000
+    // never aim above what the original already uses, so "smaller" can't come out bigger
+    const sourceBps = info.duration > 0 ? (item.size * 8) / info.duration : 4_000_000
+    let bitrate = recipe.kind === 'mp4'
+      ? Math.min(8_000_000, Math.max(500_000, Math.round(sourceBps * 0.9)))
+      : Math.min(1_500_000, Math.max(200_000, Math.round((sourceBps - AUDIO_BPS) * 0.6)))
+    if (recipe.kind === 'target' && item.size <= recipe.bytes) throw new Error(`This video is already ${sizeText(item.size)}, which is under your limit.`)
     if (recipe.kind === 'target') {
       const audio = audioCodec ? AUDIO_BPS : 0
       const b = videoBitrateFor(recipe.bytes, info.duration, audio)
@@ -123,5 +128,6 @@ export async function convert(backend: Backend, item: Item, recipe: Recipe, prog
     if (failed) await backend.discard(out.path).catch(() => {})
   }
   const name = out.path.split(/[\\/]/).pop()!
-  return { path: out.path, name, size, before: item.size, fellBack: out.fellBack }
+  const note = recipe.kind === 'smaller' && size >= item.size ? 'This video was already well compressed, so the result isn’t smaller.' : undefined
+  return { path: out.path, name, size, before: item.size, fellBack: out.fellBack, note }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalise, padBox, watermarkText } from './redact'
+import { mosaicGrid, normalise, padBox, watermarkText } from './redact'
 
 describe('hiding details', () => {
   it('writes the watermark line with the purpose and date', () => {
@@ -12,5 +12,12 @@ describe('hiding details', () => {
   })
   it('turns a drag in any direction into a proper box', () => {
     expect(normalise(50, 40, 10, 20)).toEqual({ x0: 10, y0: 20, x1: 50, y1: 40 })
+  })
+  it('shrinks a hidden area to so few pixels that no digit survives before blurring it', () => {
+    // a 12-digit number 600 px wide and 60 px tall becomes a strip with less than one pixel per digit
+    const [w, h] = mosaicGrid(600, 60)
+    expect(h).toBe(1)
+    expect(w).toBeLessThan(12)
+    expect(mosaicGrid(40, 40)).toEqual([1, 1])
   })
 })

@@ -4,12 +4,13 @@ import type { Backend } from '@/app/backend'
 import type { Item, ToolProps } from '@/app/types'
 import { findSensitive, type BBox, type Box, type Word } from '@/domain/detect'
 import { kindOf } from '@/domain/kinds'
-import { normalise, paintRedacted, watermarkText } from '@/domain/redact'
+import { normalise, paintRedacted, watermarkText, type HideStyle } from '@/domain/redact'
 import { recognise, imageToCanvas } from '@/ocr/ocr'
 import { load as loadPdf, picturesToPdf, placeImage } from '@/pdf/ops'
 import { canvasTo, openPdf, type OpenPdf } from '@/pdf/render'
 import { CropBox, type Rect } from '@/ui/CropBox'
-import { Note, Problem, TextField, ToolShell, useRun } from '@/ui/kit'
+import { Choice, Note, Problem, TextField, ToolShell, useRun } from '@/ui/kit'
+import { useScreenshotBlock } from '@/app/protect'
 import { saveOne } from './common'
 
 /** A page ready to look at and to paint: its picture, and its size in PDF points when it came from a PDF. */
@@ -110,7 +111,9 @@ export function HideDetailsTool({ files, backend, onDone }: ToolProps) {
   const [found, setFound] = useState<Found[]>([])
   const [status, setStatus] = useState('Getting the pages ready…')
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [keepLast4, setKeepLast4] = useState(true)
+  const [keepLast4, setKeepLast4] = useState(false)
+  const [style, setStyle] = useState<HideStyle>('blur')
+  useScreenshotBlock()
   const [off, setOff] = useState<Set<string>>(new Set())
   const [manual, setManual] = useState<BBox[][]>([])
   const [mark, setMark] = useState(true)
@@ -152,7 +155,7 @@ export function HideDetailsTool({ files, backend, onDone }: ToolProps) {
       const c = document.createElement('canvas')
       c.width = p.canvas.width
       c.height = p.canvas.height
-      paintRedacted(c.getContext('2d')!, p.canvas, c.width, c.height, boxesFor(i), text)
+      paintRedacted(c.getContext('2d')!, p.canvas, c.width, c.height, boxesFor(i), text, style)
       out.push({ jpeg: await canvasTo(c, 'image/jpeg', 0.9), width: p.points?.width ?? c.width, height: p.points?.height ?? c.height })
     }
     const isPdf = kindOf(f.name) === 'pdf'
@@ -165,12 +168,17 @@ export function HideDetailsTool({ files, backend, onDone }: ToolProps) {
     <ToolShell title="Hide private details" action="Save a safe copy" onRun={save} {...job} disabled={!pages || reading}
       hint={reading ? status : total ? `Found ${total} detail${total === 1 ? '' : 's'} to hide: ${[...new Set(auto.flat().map((b) => b.label))].join(', ')}.` : 'Nothing was found automatically. Drag across anything you want to hide.'}
       footnote="The saved copy is a picture of each page, so nothing hidden can be copied back out.">
+      <fieldset className="grid gap-2 sm:grid-cols-2">
+        <legend className="label">How to hide them</legend>
+        <Choice name="hstyle" checked={style === 'blur'} onChange={() => setStyle('blur')} title="Blur" detail="Too blurred for anyone to read, and can’t be sharpened back" />
+        <Choice name="hstyle" checked={style === 'box'} onChange={() => setStyle('box')} title="Black box" detail="A solid block over each detail" />
+      </fieldset>
       <div className="flex flex-col gap-2 text-[14px]">
-        <label className="flex items-center gap-2.5"><input type="checkbox" className="accent-[var(--accent)]" checked={keepLast4} onChange={(e) => setKeepLast4(e.target.checked)} /> Keep the last 4 digits of the Aadhaar number visible, like a masked Aadhaar</label>
+        <label className="flex items-center gap-2.5"><input type="checkbox" className="accent-[var(--accent)]" checked={keepLast4} onChange={(e) => setKeepLast4(e.target.checked)} /> Leave the last 4 digits of the Aadhaar number readable (off: the whole number is hidden)</label>
         <label className="flex items-center gap-2.5"><input type="checkbox" className="accent-[var(--accent)]" checked={mark} onChange={(e) => setMark(e.target.checked)} /> Add a “shared only for…” watermark</label>
       </div>
       {mark && <TextField label="Shared only for" value={purpose} onChange={setPurpose} placeholder="flat rental, job application, hostel admission…" hint={`Writes: “${watermarkText(purpose, new Date())}” across each page.`} />}
-      <Note>Click a box to turn it off or on. Drag across the page to hide anything else. Check every page before sharing: handwriting and blurry numbers can be missed.</Note>
+      <Note>Click a box to turn it off or on. Drag across the page to hide anything else. Check every page before sharing: handwriting and blurry numbers can be missed. While your document is on screen, screenshots and screen recordings of this window are blocked.</Note>
       {!pages ? (
         <p className="flex items-center gap-2 text-[14px] text-[var(--muted)]"><LoaderCircle className="size-4 animate-spin" aria-hidden /> {status}</p>
       ) : (

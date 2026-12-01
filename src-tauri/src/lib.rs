@@ -83,6 +83,12 @@ fn discard_output(state: tauri::State<Outputs>, path: String) -> Result<(), Stri
     std::fs::remove_file(&path).map_err(|e| e.to_string())
 }
 
+/// Files named when Hexdrop was started (Windows and Linux "Open with" pass them like this).
+#[tauri::command]
+fn initial_files() -> Vec<String> {
+    std::env::args().skip(1).filter(|a| !a.starts_with('-') && Path::new(a).is_file()).collect()
+}
+
 #[tauri::command]
 fn reveal(path: String) -> Result<(), String> {
     files::reveal(Path::new(&path))
@@ -148,6 +154,7 @@ pub fn run() {
             create_output,
             write_output_at,
             discard_output,
+            initial_files,
             reveal,
             open_file,
             image_info,

@@ -46,6 +46,7 @@ export default function App({ backend: given }: { backend?: Backend }) {
   }, [backend])
 
   useEffect(() => backend.onDrop((p) => { void receive(p) }, setHovering), [backend, receive])
+  useEffect(() => { backend.initialFiles().then((p) => receive(p), () => {}) }, [backend, receive])
   const choose = useCallback(async () => receive(await backend.pickFiles()), [backend, receive])
 
   const asItems = (outputs: Output[]): Item[] => outputs.map((o) => ({ path: o.path, name: o.name, size: o.size, kind: kindOf(o.name) }))
