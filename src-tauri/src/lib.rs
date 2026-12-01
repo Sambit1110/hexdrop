@@ -1,8 +1,127 @@
+mod files;
+mod imaging;
+
+use std::path::Path;
+use tauri::ipc::{InvokeBody, Request, Response};
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MetaResult {
+    path: String,
+    meta: Option<files::FileMeta>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn file_meta(paths: Vec<String>) -> Vec<MetaResult> {
+    paths
+        .into_iter()
+        .map(|p| match files::meta(Path::new(&p)) {
+            Ok(m) => MetaResult { path: p, meta: Some(m), error: None },
+            Err(e) => MetaResult { path: p, meta: None, error: Some(e) },
+        })
+        .collect()
+}
+
+#[tauri::command]
+async fn read_file(path: String) -> Result<Response, String> {
+    std::fs::read(&path).map(Response::new).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn read_range(path: String, offset: u64, len: u64) -> Result<Response, String> {
+    files::read_range(Path::new(&path), offset, len).map(Response::new)
+}
+
+/// Saves the raw request body beside `x-input` as `<stem> (<x-what>).<x-ext>`.
+/// Metadata travels in percent-encoded headers so the bytes can go as a raw body.
+#[tauri::command]
+async fn save_output(request: Request<'_>) -> Result<files::Saved, String> {
+    let header = |k: &str| -> Result<String, String> {
+        let v = request.headers().get(k).ok_or_else(|| format!("missing {k}"))?;
+        percent_decode(v.to_str().map_err(|e| e.to_string())?)
+    };
+    let (input, what, ext) = (header("x-input")?, header("x-what")?, header("x-ext")?);
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected file bytes".into()) };
+    files::save_beside(Path::new(&input), &what, &ext, bytes, &files::fallback_dir())
+}
+
+#[tauri::command]
+fn reveal(path: String) -> Result<(), String> {
+    files::reveal(Path::new(&path))
+}
+
+#[tauri::command]
+fn open_file(path: String) -> Result<(), String> {
+    files::open(Path::new(&path))
+}
+
+#[tauri::command]
+async fn image_info(request: Request<'_>) -> Result<imaging::Info, String> {
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected image bytes".into()) };
+    imaging::info(bytes)
+}
+
+/// Runs an image job. The job is JSON in the `x-job` header; the image is the raw body.
+/// Replies with the result bytes; size and quality go back in the reply's first 16 bytes
+/// (u32 width, u32 height, u32 quality, u32 reserved), little-endian, so nothing is re-encoded.
+#[tauri::command]
+async fn image_process(request: Request<'_>) -> Result<Response, String> {
+    let job: imaging::Job = {
+        let v = request.headers().get("x-job").ok_or("missing x-job")?;
+        serde_json::from_str(&percent_decode(v.to_str().map_err(|e| e.to_string())?)?).map_err(|e| e.to_string())?
+    };
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected image bytes".into()) };
+    let out = imaging::run(bytes, &job)?;
+    let mut reply = Vec::with_capacity(out.bytes.len() + 16);
+    for n in [out.width, out.height, out.quality, 0] {
+        reply.extend_from_slice(&n.to_le_bytes());
+    }
+    reply.extend_from_slice(&out.bytes);
+    Ok(Response::new(reply))
+}
+
+fn percent_decode(s: &str) -> Result<String, String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            let hex = std::str::from_utf8(&b[i + 1..i + 3]).map_err(|e| e.to_string())?;
+            out.push(u8::from_str_radix(hex, 16).map_err(|e| e.to_string())?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![])
+        .invoke_handler(tauri::generate_handler![
+            file_meta,
+            read_file,
+            read_range,
+            save_output,
+            reveal,
+            open_file,
+            image_info,
+            image_process,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Hexdrop");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn decodes_percent_encoded_paths() {
+        assert_eq!(super::percent_decode("C%3A%5CUsers%5C%E0%A4%85.pdf").unwrap(), "C:\\Users\\अ.pdf");
+        assert_eq!(super::percent_decode("plain").unwrap(), "plain");
+        assert_eq!(super::percent_decode("50%25").unwrap(), "50%");
+    }
 }
