@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as RPointerEvent, type KeyboardEvent } from 'react'
+import { useRef, type PointerEvent as RPointerEvent, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -17,8 +17,10 @@ type Drag = { mode: 'move' | 'nw' | 'ne' | 'sw' | 'se'; startX: number; startY: 
  * A picture with a crop rectangle on top: drag inside to move it, drag a corner to resize it
  * (keeping `aspect` when one is set), or use the arrow keys. Coordinates are in picture pixels.
  */
-export function CropBox({ src, width, height, aspect, value, onChange, label = 'Crop area' }: {
+export function CropBox({ src, width, height, aspect, value, onChange, label = 'Crop area', shade = true, children }: {
   src: string; width: number; height: number; aspect: number | null; value: Rect; onChange(r: Rect): void; label?: string
+  /** Darken everything outside the box (cropping); off when placing something on the picture. */
+  shade?: boolean; children?: ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -77,9 +79,10 @@ export function CropBox({ src, width, height, aspect, value, onChange, label = '
       <div role="slider" tabIndex={0} aria-label={label} aria-valuetext={`${value.w} by ${value.h} pixels`} aria-valuenow={value.x}
         onKeyDown={key} onPointerDown={begin('move')}
         className="absolute cursor-move outline-none ring-2 ring-white focus-visible:ring-[var(--accent)]"
-        style={{ left: pct(value.x, width), top: pct(value.y, height), width: pct(value.w, width), height: pct(value.h, height), boxShadow: '0 0 0 9999px rgba(0,0,0,0.45)' }}>
+        style={{ left: pct(value.x, width), top: pct(value.y, height), width: pct(value.w, width), height: pct(value.h, height), boxShadow: shade ? '0 0 0 9999px rgba(0,0,0,0.45)' : undefined }}>
+        {children}
         <span className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
-          {Array.from({ length: 9 }, (_, i) => <span key={i} className="border-[0.5px] border-white/30" />)}
+          {shade && Array.from({ length: 9 }, (_, i) => <span key={i} className="border-[0.5px] border-white/30" />)}
         </span>
         <span className={`${corner} -left-2 -top-2 cursor-nwse-resize`} onPointerDown={begin('nw')} />
         <span className={`${corner} -right-2 -top-2 cursor-nesw-resize`} onPointerDown={begin('ne')} />
