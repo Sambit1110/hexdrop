@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, degrees } from 'pdf-lib'
 import { compressKeepText, deletePages, imagesToPdf, merge, pageCount, pickPages, placeImage, rotatePages, splitEach } from './ops'
 
-const b64 = (s: string) => Uint8Array.from(Buffer.from(s, 'base64'))
+const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 // 1×1 images, small enough to inline
 export const JPG = b64('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=')
 export const PNG = b64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==')
