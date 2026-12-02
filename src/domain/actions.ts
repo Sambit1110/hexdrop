@@ -3,7 +3,7 @@ import { kindOf, type Kind } from './kinds'
 export type ActionId =
   | 'pdf-compress' | 'pdf-merge' | 'pdf-split' | 'pdf-rotate' | 'pdf-delete' | 'pdf-to-images' | 'images-to-pdf'
   | 'img-compress' | 'img-resize' | 'img-convert' | 'img-crop'
-  | 'hide-details' | 'extract-text' | 'sign-pdf'
+  | 'hide-details' | 'extract-text' | 'sign-pdf' | 'scan' | 'photo-sheet'
   | 'video-compress' | 'video-mp4' | 'extract-audio' | 'audio-mp3'
 
 export type Group = 'PDF' | 'Images' | 'Documents' | 'Video and audio'
@@ -35,7 +35,9 @@ export const ACTIONS: Action[] = [
   { id: 'img-compress', group: 'Images', label: 'Compress', hint: 'Make it smaller, or fit a size limit', accepts: ['image'], min: 1, max: MANY, each: true },
   { id: 'img-resize', group: 'Images', label: 'Resize', hint: 'Exact pixels, or a smaller size', accepts: ['image'], min: 1, max: MANY, each: true },
   { id: 'img-crop', group: 'Images', label: 'Crop', hint: 'Keep just the part you need', accepts: ['image'], min: 1, max: 1 },
+  { id: 'photo-sheet', group: 'Images', label: 'Passport photo print sheet', hint: '8 passport photos on one 6 × 4 inch print', accepts: ['image'], min: 1, max: 1 },
   { id: 'img-convert', group: 'Images', label: 'Convert', hint: 'To JPG or PNG', accepts: ['image'], min: 1, max: MANY, each: true },
+  { id: 'scan', group: 'Documents', label: 'Scan paper', hint: 'Phone photos of pages become a clean, straight PDF', accepts: ['image'], min: 1, max: MANY },
   { id: 'hide-details', group: 'Documents', label: 'Hide private details', hint: 'Cover Aadhaar, PAN and phone numbers before sharing', accepts: ['pdf', 'image'], min: 1, max: 1 },
   { id: 'extract-text', group: 'Documents', label: 'Copy the text', hint: 'From a PDF, a scan or a photo', accepts: ['pdf', 'image'], min: 1, max: 1 },
   { id: 'sign-pdf', group: 'Documents', label: 'Sign a PDF', hint: 'Place your signature on a page', accepts: ['pdf'], min: 1, max: 1 },

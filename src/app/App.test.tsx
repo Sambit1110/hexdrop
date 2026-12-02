@@ -92,4 +92,14 @@ describe('Hexdrop app', () => {
     await act(async () => backend.drop(['/d/a.jpg', '/d/b.jpg'], 'to-pdf'))
     expect(await screen.findByRole('heading', { name: /photos to pdf/i })).toBeInTheDocument()
   })
+
+  it('scans phone photos of pages into one PDF', async () => {
+    const { backend, user } = await setup({ '/s/p1.jpg': new Uint8Array(50), '/s/p2.jpg': new Uint8Array(50) })
+    await act(async () => backend.drop(['/s/p1.jpg', '/s/p2.jpg']))
+    await user.click(await screen.findByRole('button', { name: /^scan paper/i }))
+    await user.click(await screen.findByRole('button', { name: /make pdf \(2 pages\)/i }))
+    expect(await screen.findByText('p1 (scanned).pdf')).toBeInTheDocument()
+    const out = await PDFDocument.load(backend.files.get('/s/p1 (scanned).pdf')!)
+    expect(out.getPageCount()).toBe(2)
+  })
 })

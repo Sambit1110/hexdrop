@@ -3,6 +3,8 @@ import type { ToolProps } from '@/app/types'
 import type { ActionId } from '@/domain/actions'
 import { CompressImageTool, ConvertImageTool, CropImageTool, ResizeImageTool } from './imageTools'
 import { ExtractTextTool, HideDetailsTool, SignPdfTool } from './docTools'
+import { ScanTool } from './scanTool'
+import { PhotoSheetTool } from './sheetTool'
 import { AudioToMp3Tool, CompressVideoTool, ExtractAudioTool, VideoToMp4Tool } from './mediaTools'
 import { CompressPdfTool, PdfToImagesTool } from './pdfCompress'
 import { DeleteTool, ImagesToPdfTool, MergeTool, RotateTool, SplitTool } from './pdfTools'
@@ -22,6 +24,8 @@ export const TOOLS: Partial<Record<ActionId, ComponentType<ToolProps>>> = {
   'hide-details': HideDetailsTool,
   'extract-text': ExtractTextTool,
   'sign-pdf': SignPdfTool,
+  scan: ScanTool,
+  'photo-sheet': PhotoSheetTool,
   'video-compress': CompressVideoTool,
   'video-mp4': VideoToMp4Tool,
   'extract-audio': ExtractAudioTool,

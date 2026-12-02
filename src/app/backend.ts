@@ -162,7 +162,8 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}, launchWith
       bytes: job.target ? new Uint8Array(Math.round((job.target.minKb ?? job.target.maxKb / 2) * 1024)) : bytes,
       width: job.resize?.width ?? 100, height: job.resize?.height ?? 100, quality: job.quality ?? 85,
     }),
-    scan: async (bytes) => ({ bytes, width: 1240, height: 1754 }),
+    // a real 1×1 JPEG, so PDFs built from fake scans still open
+    scan: async () => ({ bytes: Uint8Array.from(atob('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='), (c) => c.charCodeAt(0)), width: 1240, height: 1754 }),
     pickFiles: async () => picks.shift() ?? [],
     launch: async () => launchWith,
     makeFolder: async (name) => { const path = `/Downloads/${name}`; folders.push(path); return path },
