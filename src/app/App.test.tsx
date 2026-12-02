@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { PDFDocument } from 'pdf-lib'
 import App from '@/App'
 import { memoryBackend } from './backend'
+import { folderName } from '@/domain/pack'
 
 async function pdf(pages: number) {
   const d = await PDFDocument.create()
@@ -59,15 +60,25 @@ describe('Hexdrop app', () => {
     expect(backend.saved.at(-1)).toMatchObject({ what: 'compressed', ext: 'jpg' })
   })
 
-  it('makes an exam photo from a preset and shows that it meets the rules', async () => {
-    const { backend, user } = await setup({ '/p/me.jpg': new Uint8Array(300_000) })
+  it('builds an exam form pack in one folder, step by step', async () => {
+    const { backend, user } = await setup({ '/p/me.jpg': new Uint8Array(300_000), '/p/sign.jpg': new Uint8Array(100_000) })
     await user.click(screen.getByRole('button', { name: /bank exams/i }))
-    await user.click(screen.getByRole('button', { name: /^photo/i }))
+    expect(await screen.findByRole('heading', { level: 2, name: /^photo$/i })).toBeInTheDocument()
     expect(screen.getByText(/200 × 230 pixels/)).toBeInTheDocument()
     await act(async () => backend.drop(['/p/me.jpg']))
-    await user.click(await screen.findByRole('button', { name: /make it/i }))
-    expect(await screen.findByText('me (bank exams photo).jpg')).toBeInTheDocument()
-    expect(screen.getByText(/meets the rules/i)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /make it fit/i }))
+    expect(await screen.findByRole('heading', { level: 2, name: /^signature$/i })).toBeInTheDocument()
+    await act(async () => backend.drop(['/p/sign.jpg']))
+    await user.click(await screen.findByRole('button', { name: /make it fit/i }))
+    await user.click(await screen.findByRole('button', { name: /skip this/i })) // thumb
+    await user.click(await screen.findByRole('button', { name: /skip this/i })) // declaration
+    await user.click(await screen.findByRole('button', { name: /finish/i })) // documents
+    const folder = `/Downloads/${folderName('Bank exams', new Date())}`
+    expect(backend.files.has(`${folder}/photo.jpg`)).toBe(true)
+    expect(backend.files.has(`${folder}/signature.jpg`)).toBe(true)
+    const list = await screen.findByRole('list', { name: /your form files/i })
+    expect(within(list).getByText('photo.jpg')).toBeInTheDocument()
+    expect(within(list).getAllByText(/meets the rules/i)).toHaveLength(2)
   })
 
   it('opens straight into the tool picked from the right-click menu', async () => {

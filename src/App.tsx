@@ -6,12 +6,12 @@ import { action, toolForLaunch, type ActionId } from '@/domain/actions'
 import { kindOf, unsupportedReason } from '@/domain/kinds'
 import { Home } from '@/ui/Home'
 import { Mark } from '@/ui/kit'
-import { PresetFlow } from '@/ui/PresetFlow'
+import { PackFlow } from '@/ui/PackFlow'
 import { Workspace } from '@/ui/Workspace'
 
 type Screen =
   | { name: 'home' }
-  | { name: 'exam'; examId: string; file?: Item }
+  | { name: 'pack'; examId: string; file?: Item }
   | { name: 'prompt'; open: ActionId; start?: string }
   | { name: 'work'; files: Item[]; open?: ActionId; start?: string; outputs?: Output[] }
 
@@ -37,7 +37,7 @@ export default function App({ backend: given }: { backend?: Backend }) {
     const s = screenRef.current
     const tool = toolForLaunch(launchAction, items.filter((i) => !i.problem))
     if (launchAction) { setScreen({ name: 'work', files: items, open: tool }); return }
-    if (s.name === 'exam') { setScreen({ ...s, file: items[0] }); return }
+    if (s.name === 'pack') { setScreen({ ...s, file: items.find((i) => !i.problem) ?? items[0] }); return }
     if (s.name === 'prompt') { setScreen({ name: 'work', files: items, open: s.open, start: s.start }); return }
     if (s.name === 'work' && !s.open && !s.outputs) {
       const known = new Set(s.files.map((f) => f.path))
@@ -55,12 +55,13 @@ export default function App({ backend: given }: { backend?: Backend }) {
 
   let body
   if (screen.name === 'home') {
-    body = <Home onExam={(examId) => setScreen({ name: 'exam', examId })} onTool={(open, start) => setScreen({ name: 'prompt', open, start })} onChoose={choose} />
-  } else if (screen.name === 'exam') {
+    body = <Home onExam={(examId) => setScreen({ name: 'pack', examId })} onTool={(open, start) => setScreen({ name: 'prompt', open, start })} onChoose={choose} />
+  } else if (screen.name === 'pack') {
+    const s = screen
     body = (
-      <PresetFlow examId={screen.examId} file={screen.file} backend={backend} onChoose={choose}
-        onBack={() => setScreen({ name: 'home' })} onHome={() => setScreen({ name: 'home' })}
-        onContinue={(outs) => setScreen({ name: 'work', files: asItems(outs) })} />
+      <PackFlow examId={s.examId} file={s.file} backend={backend} onChoose={choose}
+        onFileUsed={() => setScreen((cur) => (cur.name === 'pack' ? { ...cur, file: undefined } : cur))}
+        onHome={() => setScreen({ name: 'home' })} />
     )
   } else if (screen.name === 'prompt') {
     const a = action(screen.open)

@@ -12,6 +12,7 @@ export interface ImageJob {
   quality?: number
   target?: { minKb?: number; maxKb: number }
 }
+export interface ScanJob { corners: { x: number; y: number }[]; mode: 'bw' | 'colour'; maxSide?: number }
 export interface ImageResult { bytes: Uint8Array; width: number; height: number; quality: number }
 
 export interface Backend {
@@ -28,6 +29,8 @@ export interface Backend {
   open(path: string): Promise<void>
   imageInfo(bytes: Uint8Array): Promise<{ width: number; height: number; format: string }>
   image(bytes: Uint8Array, job: ImageJob): Promise<ImageResult>
+  /** Straightens a photographed page from its four corners (any order) and cleans it up. */
+  scan(bytes: Uint8Array, job: ScanJob): Promise<{ bytes: Uint8Array; width: number; height: number }>
   pickFiles(): Promise<string[]>
   /** Files Hexdrop was opened with, and the right-click choice if any. */
   launch(): Promise<Launch>
@@ -76,6 +79,11 @@ export function tauriBackend(): Backend {
     launch: () => call('launch_info'),
     makeFolder: (name) => call('make_folder', { name }),
     saveInFolder: (folder, name, bytes) => call('save_in_folder', bytes, { 'x-folder': enc(folder), 'x-name': enc(name) }),
+    scan: async (bytes, job) => {
+      const reply = asBytes(await call('scan_page', bytes, { 'x-job': enc(JSON.stringify(job)) }))
+      const head = new DataView(reply.buffer, reply.byteOffset, 16)
+      return { width: head.getUint32(0, true), height: head.getUint32(4, true), bytes: reply.slice(16) }
+    },
     pickFiles: async () => {
       const { open } = await import('@tauri-apps/plugin-dialog')
       const picked = await open({ multiple: true, directory: false })
@@ -102,9 +110,11 @@ export function tauriBackend(): Backend {
 }
 
 /** A memory-only stand-in, for tests and for opening the UI in a plain browser. */
-export function memoryBackend(files: Record<string, Uint8Array> = {}, launchWith: Launch = { action: null, paths: [] }): Backend & { files: Map<string, Uint8Array>; saved: { input: string; what: string; ext: string; path: string }[]; folders: string[]; drop(paths: string[], action?: string | null): void } {
+export function memoryBackend(files: Record<string, Uint8Array> = {}, launchWith: Launch = { action: null, paths: [] }): Backend & { files: Map<string, Uint8Array>; saved: { input: string; what: string; ext: string; path: string }[]; folders: string[]; picks: string[][]; drop(paths: string[], action?: string | null): void } {
   const store = new Map(Object.entries(files))
   const folders: string[] = []
+  /** What the next "Choose files" calls return, in order (tests set this). */
+  const picks: string[][] = []
   const saved: { input: string; what: string; ext: string; path: string }[] = []
   let dropCb: ((paths: string[], action?: string | null) => void) | null = null
   const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p
@@ -120,6 +130,7 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}, launchWith
     files: store,
     saved,
     folders,
+    picks,
     drop: (paths, action) => dropCb?.(paths, action),
     meta: async (paths) => paths.map((path) => {
       const b = store.get(path)
@@ -151,7 +162,8 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}, launchWith
       bytes: job.target ? new Uint8Array(Math.round((job.target.minKb ?? job.target.maxKb / 2) * 1024)) : bytes,
       width: job.resize?.width ?? 100, height: job.resize?.height ?? 100, quality: job.quality ?? 85,
     }),
-    pickFiles: async () => [],
+    scan: async (bytes) => ({ bytes, width: 1240, height: 1754 }),
+    pickFiles: async () => picks.shift() ?? [],
     launch: async () => launchWith,
     makeFolder: async (name) => { const path = `/Downloads/${name}`; folders.push(path); return path },
     saveInFolder: async (folder, name, bytes) => { const path = `${folder}/${name}`; store.set(path, bytes); return path },

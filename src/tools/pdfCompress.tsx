@@ -1,23 +1,12 @@
 import { useState } from 'react'
-import type { Backend } from '@/app/backend'
 import { sizeText, type Output, type ToolProps } from '@/app/types'
 import { PDF_SIZES, formatKb } from '@/domain/presets'
-import { compressKeepText, picturesToPdf } from '@/pdf/ops'
+import { picturesToPdf } from '@/pdf/ops'
 import { canvasTo, openPdf, pagesAsJpeg } from '@/pdf/render'
-import { fitPdf, KEEP_STEPS, PICTURE_STEPS, type KeepStep } from '@/pdf/target'
+import { KEEP_STEPS, PICTURE_STEPS } from '@/pdf/target'
+import { fitPdfBytes, keepText } from '@/pdf/fit'
 import { Choice, Note, NumberField, ToolShell, useRun } from '@/ui/kit'
 import { saveOne } from './common'
-
-function keepText(backend: Backend, bytes: Uint8Array, step: KeepStep) {
-  return compressKeepText(bytes, async (jpeg) => {
-    try {
-      const r = await backend.image(jpeg, { format: 'jpeg', quality: step.quality, resize: { width: step.side, height: step.side, mode: 'fit' } })
-      return r.bytes.length < jpeg.length ? r : null
-    } catch {
-      return null // an image the engine can't read stays as it is
-    }
-  }).then((r) => r.bytes)
-}
 
 export function CompressPdfTool({ files, backend, onDone, start }: ToolProps & { start?: string }) {
   const [mode, setMode] = useState<'smaller' | 'target' | 'smallest'>(start === 'target' ? 'target' : 'smaller')
@@ -36,10 +25,7 @@ export function CompressPdfTool({ files, backend, onDone, start }: ToolProps & {
       } else if (mode === 'smallest') {
         out = await picturesToPdf(await pagesAsJpeg(bytes, PICTURE_STEPS[2].dpi, PICTURE_STEPS[2].quality, part))
       } else {
-        const r = await fitPdf(bytes, maxKb * 1000, {
-          keep: (s) => keepText(backend, bytes, s),
-          pictures: async (s) => picturesToPdf(await pagesAsJpeg(bytes, s.dpi, s.quality)),
-        }, part)
+        const r = await fitPdfBytes(backend, bytes, maxKb * 1000, part)
         out = r.bytes
         note = r.how === 'original' ? `Already under ${formatKb(maxKb)}; saved a copy as it is.` : r.how === 'pictures' ? 'Pages were turned into pictures to fit, so the text can’t be selected.' : undefined
       }
