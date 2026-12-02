@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { FolderOpen, ImagePlus, LoaderCircle } from 'lucide-react'
 import type { Backend, ImageResult } from '@/app/backend'
 import type { Item } from '@/app/types'
@@ -34,10 +34,30 @@ export function ItemMaker({ preset, file, backend, onChoose, onMade, actionLabel
   const aspect = p.width > 0 && p.height > 0 ? p.width / p.height : null
   useEffect(() => { if (pic) setRect(centredCrop(pic.width, pic.height, aspect)) }, [pic, aspect])
   const job = useRun()
+  const [preview, setPreview] = useState<{ src: string; note?: string } | null>(null)
+  const bitmap = useRef<{ for: Uint8Array; bmp: ImageBitmap } | null>(null)
   const nameId = useId()
   const dateId = useId()
   const isPhoto = preset.item === 'photo'
   const valid = p.width > 0 && p.height > 0 && p.maxKb > 0 && (p.minKb ?? 0) < p.maxKb && (!named || name.trim().length > 0)
+
+  // live preview of the extras, so a wrong background guess shows before anything is saved
+  useEffect(() => {
+    if (!isPhoto || !(white || named) || !pic || !rect || typeof createImageBitmap !== 'function') { setPreview(null); return }
+    let live = true
+    const t = setTimeout(async () => {
+      try {
+        if (bitmap.current?.for !== pic.bytes) bitmap.current = { for: pic.bytes, bmp: await loadBitmap(pic.bytes) }
+        let c = cropToCanvas(bitmap.current.bmp, rect, p.width, p.height)
+        const found = white ? (await whiteBackground(c)).found : true
+        if (named) c = addNameStrip(c, name.trim() || 'YOUR NAME', date.trim())
+        if (live) setPreview({ src: c.toDataURL('image/jpeg', 0.85), note: found ? undefined : 'This doesn’t look like a head-and-shoulders photo, so the background stays as it is.' })
+      } catch (e) {
+        if (live) setPreview({ src: '', note: e instanceof Error ? e.message : String(e) })
+      }
+    }, 350)
+    return () => { live = false; clearTimeout(t) }
+  }, [isPhoto, white, named, name, date, pic, rect, p.width, p.height])
 
   const make = () => job.run(async () => {
     if (!pic || !rect) return
@@ -50,7 +70,7 @@ export function ItemMaker({ preset, file, backend, onChoose, onMade, actionLabel
       const bmp = await loadBitmap(pic.bytes)
       let c = cropToCanvas(bmp, rect, p.width * 2, p.height * 2)
       bmp.close()
-      if (white && !(await whiteBackground(c)).found) note = 'No person was found, so the background was left as it is.'
+      if (white && !(await whiteBackground(c)).found) note = 'Not a head-and-shoulders photo, so the background was left as it is'
       if (named) c = addNameStrip(c, name.trim(), date.trim())
       res = await backend.image(await canvasToPng(c), { resize, format: 'jpeg', target })
     } else {
@@ -89,6 +109,13 @@ export function ItemMaker({ preset, file, backend, onChoose, onMade, actionLabel
               <>
                 <Check checked={white} onChange={setWhite} title="Make the background white" detail="Finds you in the photo and whitens everything else" />
                 <Check checked={named} onChange={setNamed} title="Add name and date below the photo" detail={preset.nameDate ? 'This exam asks for it' : 'Some forms ask for this'} />
+                {preview && (
+                  <figure className="flex flex-col gap-1.5">
+                    <figcaption className="label mb-0">Preview</figcaption>
+                    {preview.src && <img src={preview.src} alt="Preview of the finished photo" className="w-32 rounded-md border border-[var(--rule)] bg-white" />}
+                    {preview.note && <p className="text-[12.5px] leading-snug text-[var(--muted)]">{preview.note}</p>}
+                  </figure>
+                )}
                 {named && (
                   <div className="grid gap-2">
                     <label htmlFor={nameId} className="label">Name on the photo</label>

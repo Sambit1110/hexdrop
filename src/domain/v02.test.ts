@@ -83,3 +83,24 @@ describe('name and date strip', () => {
     expect(dateText(new Date(2026, 11, 2))).toBe('02/12/2026')
   })
 })
+
+describe('portrait check for white backgrounds', () => {
+  const W = 100, H = 120
+  const mask = (inside: (x: number, y: number) => boolean) => {
+    const m = new Float32Array(W * H)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) m[y * W + x] = inside(x, y) ? 0.95 : 0.02
+    return m
+  }
+  it('accepts head and shoulders', async () => {
+    const { looksLikePortrait } = await import('./portrait')
+    const head = (x: number, y: number) => ((x - 50) / 22) ** 2 + ((y - 45) / 28) ** 2 <= 1
+    const shoulders = (x: number, y: number) => y > 80 && ((x - 50) / 48) ** 2 + ((y - 125) / 45) ** 2 <= 1
+    expect(looksLikePortrait(mask((x, y) => head(x, y) || shoulders(x, y)), W, H)).toBe(true)
+  })
+  it('rejects a thing floating in the middle, a speck, or everything', async () => {
+    const { looksLikePortrait } = await import('./portrait')
+    expect(looksLikePortrait(mask((x, y) => ((x - 50) / 25) ** 2 + ((y - 50) / 25) ** 2 <= 1), W, H)).toBe(false)
+    expect(looksLikePortrait(mask((x, y) => x > 45 && x < 50 && y > 110), W, H)).toBe(false)
+    expect(looksLikePortrait(mask(() => true), W, H)).toBe(false)
+  })
+})

@@ -4,6 +4,7 @@
  */
 import type { ImageSegmenter } from '@mediapipe/tasks-vision'
 import { STRIP_SHARE, fitSize } from '@/domain/stamp'
+import { looksLikePortrait } from '@/domain/portrait'
 
 let segmenter: Promise<ImageSegmenter> | null = null
 const base = () => `${import.meta.env.BASE_URL ?? '/'}vendor/mediapipe/`
@@ -41,7 +42,7 @@ export function cropToCanvas(img: CanvasImageSource, crop: { x: number; y: numbe
 
 /**
  * Replaces everything that isn't the person with white. Returns `found: false` (and leaves the
- * photo alone) when no person is found, so a wrong guess never ruins the photo.
+ * photo alone) when it isn't a clear head-and-shoulders photo, so a wrong guess never ruins it.
  */
 export async function whiteBackground(canvas: HTMLCanvasElement): Promise<{ found: boolean }> {
   const seg = await getSegmenter()
@@ -50,23 +51,22 @@ export async function whiteBackground(canvas: HTMLCanvasElement): Promise<{ foun
     const mask = result.confidenceMasks?.[0]
     if (!mask) return { found: false }
     const conf = mask.getAsFloat32Array()
+    // only head-and-shoulders photos: anything else would come out mangled
+    if (!looksLikePortrait(conf, mask.width, mask.height)) return { found: false }
     const g = canvas.getContext('2d')!
     const data = g.getImageData(0, 0, canvas.width, canvas.height)
     const sx = mask.width / canvas.width
     const sy = mask.height / canvas.height
-    let person = 0
     for (let y = 0; y < canvas.height; y++) {
       const my = Math.min(mask.height - 1, Math.floor(y * sy))
       for (let x = 0; x < canvas.width; x++) {
         const c = conf[my * mask.width + Math.min(mask.width - 1, Math.floor(x * sx))]
-        if (c > 0.5) person++
         // soft edge between 0.35 and 0.65 so hair doesn't get a hard cut-out line
         const a = Math.min(1, Math.max(0, (c - 0.35) / 0.3))
         const i = (y * canvas.width + x) * 4
         for (let k = 0; k < 3; k++) data.data[i + k] = Math.round(data.data[i + k] * a + 255 * (1 - a))
       }
     }
-    if (person < canvas.width * canvas.height * 0.03) return { found: false }
     g.putImageData(data, 0, 0)
     return { found: true }
   } finally {
