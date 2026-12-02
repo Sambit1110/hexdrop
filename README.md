@@ -25,6 +25,11 @@ Get the latest version from **[hextrove.pages.dev](https://hextrove.pages.dev/#a
 
 ## What it does
 
+- **Exam form pack.** Pick your exam (IBPS, SBI, RRB, SSC, UPSC, NEET, JEE Main, CUET or your own sizes) and Hexdrop walks you through the photo, signature, thumb impression, declaration and documents. Each file is made to the exact pixels and KB range, with an optional white background and your name and date printed under the photo (NEET asks for this). Everything is saved into one folder in Downloads with a checklist.
+- **Scan paper.** Phone photos of pages become a straight, clean PDF: Hexdrop finds the corners (drag them if needed), straightens the page, and makes it black-and-white or colour, under a size limit if you like.
+- **Passport photo sheet.** 8 passport-size photos on one 6 × 4 inch print for any photo shop.
+- **Right-click.** On Windows, right-click any file → Hexdrop → Compress, Convert to PDF or Open. On Mac and Linux, Open With → Hexdrop.
+
 - **Form-ready presets.** Photo, signature, thumb impression and declaration sizes for bank exams (IBPS, SBI, RRB), SSC, UPSC, NEET, JEE Main and CUET, plus your own. Crop, clean up the paper, and get a JPG with the exact pixels and a size inside the KB range. Rules change every year, so every number can be edited.
 - **PDF:** compress (keeping text sharp, under a size limit, or as small as possible), combine PDFs and photos, split or pick pages, delete and rotate pages, PDF to images, photos to PDF.
 - **Images:** compress, fit a size limit, resize, crop, convert to JPG or PNG. Phone photos come out the right way up.
@@ -46,7 +51,7 @@ npm test              # run the tests (and cargo test in src-tauri)
 npm run tauri build   # build an installer for this computer
 ```
 
-Text recognition uses [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0), PDF pages are drawn with [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), PDFs are edited with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), and video and audio go through [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0). All of them are bundled; nothing is downloaded at runtime.
+Text recognition uses [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0), PDF pages are drawn with [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), PDFs are edited with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), and video and audio go through [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0). White backgrounds use Google's MediaPipe [selfie segmentation model](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (Apache-2.0). All of them are bundled; nothing is downloaded at runtime.
 
 ## License
 

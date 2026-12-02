@@ -28,7 +28,7 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           cat > notes.md <<'EOF'
-          Hexdrop: drop a file, do anything with it. Compress, convert, merge and resize PDFs, photos, videos and audio, make photos and signatures fit exam and job forms, hide Aadhaar and PAN numbers before you share a document, and pull text out of scans. Fully offline: your files never leave your computer.
+          Hexdrop: drop a file, do anything with it. New: a guided exam form pack (photo, signature, thumb, documents in one folder, with white background and name/date), scanning paper with your phone, passport photo print sheets, and a right-click menu on Windows. Compress, convert, merge and resize PDFs, photos, videos and audio, make photos and signatures fit exam and job forms, hide Aadhaar and PAN numbers before you share a document, and pull text out of scans. Fully offline: your files never leave your computer.
 
           **Download:** `Hexdrop-mac.dmg` (Apple silicon and Intel), `Hexdrop-windows-setup.exe`, and for Linux `Hexdrop-linux.deb` (Ubuntu and Debian, small) or `Hexdrop-linux.AppImage` (any distribution).
 
