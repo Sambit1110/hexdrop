@@ -38,6 +38,12 @@
     "publisher": "Hextrove",
     "copyright": "© 2026 Hextrove",
     "shortDescription": "Drop a file, do anything with it",
-    "longDescription": "Compress, convert, merge and resize PDFs, photos, videos and audio, with form-ready sizes for Indian exam and job applications. Free and fully offline."
+    "longDescription": "Compress, convert, merge and resize PDFs, photos, videos and audio, with form-ready sizes for Indian exam and job applications. Free and fully offline.",
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh",
+        "installMode": "currentUser"
+      }
+    }
   }
 }

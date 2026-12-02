@@ -69,4 +69,16 @@ describe('Hexdrop app', () => {
     expect(await screen.findByText('me (bank exams photo).jpg')).toBeInTheDocument()
     expect(screen.getByText(/meets the rules/i)).toBeInTheDocument()
   })
+
+  it('opens straight into the tool picked from the right-click menu', async () => {
+    const backend = memoryBackend({ '/d/bill.pdf': await pdf(2) }, { action: 'compress', paths: ['/d/bill.pdf'] })
+    render(<App backend={backend} />)
+    expect(await screen.findByRole('heading', { name: /compress pdf/i })).toBeInTheDocument()
+  })
+
+  it('adds files sent from another right-click while open', async () => {
+    const { backend } = await setup({ '/d/a.jpg': new Uint8Array(10), '/d/b.jpg': new Uint8Array(10) })
+    await act(async () => backend.drop(['/d/a.jpg', '/d/b.jpg'], 'to-pdf'))
+    expect(await screen.findByRole('heading', { name: /photos to pdf/i })).toBeInTheDocument()
+  })
 })

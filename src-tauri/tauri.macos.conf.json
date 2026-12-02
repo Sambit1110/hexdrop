@@ -1,0 +1,114 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "pdf"
+        ],
+        "mimeType": "application/pdf",
+        "name": "PDF file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "jpg"
+        ],
+        "mimeType": "image/jpeg",
+        "name": "JPG file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "jpeg"
+        ],
+        "mimeType": "image/jpeg",
+        "name": "JPEG file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "png"
+        ],
+        "mimeType": "image/png",
+        "name": "PNG file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "webp"
+        ],
+        "mimeType": "image/webp",
+        "name": "WEBP file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mp4"
+        ],
+        "mimeType": "video/mp4",
+        "name": "MP4 file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mov"
+        ],
+        "mimeType": "video/quicktime",
+        "name": "MOV file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mkv"
+        ],
+        "mimeType": "video/x-matroska",
+        "name": "MKV file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "webm"
+        ],
+        "mimeType": "video/webm",
+        "name": "WEBM file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mp3"
+        ],
+        "mimeType": "audio/mpeg",
+        "name": "MP3 file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "mimeType": "audio/wav",
+        "name": "WAV file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "m4a"
+        ],
+        "mimeType": "audio/mp4",
+        "name": "M4A file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
+  }
+}

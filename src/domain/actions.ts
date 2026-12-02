@@ -64,3 +64,22 @@ export function actionsFor(files: { name: string; size: number }[]): Action[] {
   const tail = fits.filter((a) => a.id === 'images-to-pdf' && !many)
   return [...first.map(action).filter((a) => fits.includes(a)), ...rest.filter((a) => !first.includes(a.id)), ...tail]
 }
+
+/** The tool a right-click menu choice ("compress", "to-pdf") opens for these files, if any. */
+export function toolForLaunch(action: string | null | undefined, files: { name: string; size: number }[]): ActionId | undefined {
+  if (!action || files.length === 0) return undefined
+  const kinds = new Set(files.map((f) => kindOf(f.name)))
+  const only = (k: Kind) => kinds.size === 1 && kinds.has(k)
+  if (action === 'compress') {
+    if (only('pdf')) return 'pdf-compress'
+    if (only('image')) return 'img-compress'
+    if (only('video') && files.length === 1) return 'video-compress'
+    if (only('audio') && files.length === 1) return 'audio-mp3'
+    return undefined
+  }
+  if (action === 'to-pdf') {
+    if (only('image')) return 'images-to-pdf'
+    if ([...kinds].every((k) => k === 'pdf' || k === 'image') && files.length > 1) return 'pdf-merge'
+  }
+  return undefined
+}

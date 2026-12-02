@@ -66,6 +66,30 @@ pub fn write_at(path: &Path, offset: u64, bytes: &[u8]) -> Result<(), String> {
     f.write_all(bytes).map_err(|e| e.to_string())
 }
 
+/// Creates `name` inside `base`, or `name 2`, `name 3`… if taken. Returns the new folder.
+pub fn new_folder(base: &Path, name: &str) -> Result<PathBuf, String> {
+    let clean: String = name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '-' } else { c }).collect();
+    fs::create_dir_all(base).map_err(|e| e.to_string())?;
+    for n in 1..1000 {
+        let path = base.join(if n == 1 { clean.clone() } else { format!("{clean} {n}") });
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("Couldn't make a new folder".into())
+}
+
+/// Saves `bytes` as `file_name` inside `folder` (numbered if taken; any path parts are dropped).
+pub fn save_in(folder: &Path, file_name: &str, bytes: &[u8]) -> Result<String, String> {
+    let name = Path::new(file_name).file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let p = Path::new(name);
+    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("bin");
+    write_new(&unique_in(folder, stem, "", ext), bytes)
+}
+
 /// The folder results go to when the original's folder can't be written.
 pub fn fallback_dir() -> PathBuf {
     dirs::download_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir)
@@ -177,6 +201,28 @@ mod tests {
         assert_eq!(fs::read(&saved.path).unwrap(), b"12345678");
         // the name is taken now, so the next result gets a new one
         assert!(create_beside(&input, "compressed", "mp4", Path::new("/nonexistent")).unwrap().path.ends_with("clip (compressed 2).mp4"));
+    }
+
+    #[test]
+    fn makes_a_new_folder_and_never_reuses_one() {
+        let base = tempfile::tempdir().unwrap();
+        let a = new_folder(base.path(), "NEET form files 2 Dec").unwrap();
+        let b = new_folder(base.path(), "NEET form files 2 Dec").unwrap();
+        assert_eq!(a.file_name().unwrap(), "NEET form files 2 Dec");
+        assert_eq!(b.file_name().unwrap(), "NEET form files 2 Dec 2");
+        assert!(a.is_dir() && b.is_dir());
+    }
+
+    #[test]
+    fn saves_files_in_a_folder_without_overwriting() {
+        let base = tempfile::tempdir().unwrap();
+        let p1 = save_in(base.path(), "photo.jpg", b"one").unwrap();
+        let p2 = save_in(base.path(), "photo.jpg", b"two").unwrap();
+        assert!(p1.ends_with("photo.jpg") && p2.ends_with("photo 2.jpg"));
+        assert_eq!(fs::read(&p1).unwrap(), b"one");
+        // names can't climb out of the folder
+        let p3 = save_in(base.path(), "../evil.txt", b"x").unwrap();
+        assert_eq!(Path::new(&p3).parent().unwrap(), base.path());
     }
 
     #[cfg(unix)]

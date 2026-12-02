@@ -143,3 +143,18 @@ describe('video size limits', () => {
     expect(durationText(3725)).toBe('1:02:05')
   })
 })
+
+describe('right-click actions', () => {
+  it('picks the tool for "Compress" and "Convert to PDF" by file kind', async () => {
+    const { toolForLaunch } = await import('./actions')
+    expect(toolForLaunch('compress', [f('a.pdf')])).toBe('pdf-compress')
+    expect(toolForLaunch('compress', [f('a.jpg')])).toBe('img-compress')
+    expect(toolForLaunch('compress', [f('a.mov')])).toBe('video-compress')
+    expect(toolForLaunch('compress', [f('a.wav')])).toBe('audio-mp3')
+    expect(toolForLaunch('to-pdf', [f('a.jpg'), f('b.png')])).toBe('images-to-pdf')
+    expect(toolForLaunch('to-pdf', [f('a.pdf'), f('b.jpg')])).toBe('pdf-merge')
+    expect(toolForLaunch('to-pdf', [f('a.pdf')])).toBeUndefined()
+    expect(toolForLaunch(null, [f('a.pdf')])).toBeUndefined()
+    expect(toolForLaunch('compress', [f('a.docx')])).toBeUndefined()
+  })
+})

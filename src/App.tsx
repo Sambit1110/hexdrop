@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, FolderOpen } from 'lucide-react'
 import { isTauri, memoryBackend, tauriBackend, type Backend } from '@/app/backend'
 import { nameOf, type Item, type Output } from '@/app/types'
-import { action, type ActionId } from '@/domain/actions'
+import { action, toolForLaunch, type ActionId } from '@/domain/actions'
 import { kindOf, unsupportedReason } from '@/domain/kinds'
 import { Home } from '@/ui/Home'
 import { Mark } from '@/ui/kit'
@@ -31,10 +31,12 @@ export default function App({ backend: given }: { backend?: Backend }) {
   screenRef.current = screen
 
   /** New files arrive (dropped or chosen); where they go depends on the screen. */
-  const receive = useCallback(async (paths: string[]) => {
+  const receive = useCallback(async (paths: string[], launchAction?: string | null) => {
     if (!paths.length) return
     const items = await toItems(backend, paths)
     const s = screenRef.current
+    const tool = toolForLaunch(launchAction, items.filter((i) => !i.problem))
+    if (launchAction) { setScreen({ name: 'work', files: items, open: tool }); return }
     if (s.name === 'exam') { setScreen({ ...s, file: items[0] }); return }
     if (s.name === 'prompt') { setScreen({ name: 'work', files: items, open: s.open, start: s.start }); return }
     if (s.name === 'work' && !s.open && !s.outputs) {
@@ -45,8 +47,8 @@ export default function App({ backend: given }: { backend?: Backend }) {
     setScreen({ name: 'work', files: items })
   }, [backend])
 
-  useEffect(() => backend.onDrop((p) => { void receive(p) }, setHovering), [backend, receive])
-  useEffect(() => { backend.initialFiles().then((p) => receive(p), () => {}) }, [backend, receive])
+  useEffect(() => backend.onDrop((p, a) => { void receive(p, a) }, setHovering), [backend, receive])
+  useEffect(() => { backend.launch().then((l) => receive(l.paths, l.action), () => {}) }, [backend, receive])
   const choose = useCallback(async () => receive(await backend.pickFiles()), [backend, receive])
 
   const asItems = (outputs: Output[]): Item[] => outputs.map((o) => ({ path: o.path, name: o.name, size: o.size, kind: kindOf(o.name) }))

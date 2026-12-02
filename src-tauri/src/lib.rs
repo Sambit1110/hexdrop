@@ -1,8 +1,10 @@
 mod files;
+mod launch;
 mod imaging;
 
 use std::path::Path;
 use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{Emitter, Manager};
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,8 +87,40 @@ fn discard_output(state: tauri::State<Outputs>, path: String) -> Result<(), Stri
 
 /// Files named when Hexdrop was started (Windows and Linux "Open with" pass them like this).
 #[tauri::command]
-fn initial_files() -> Vec<String> {
-    std::env::args().skip(1).filter(|a| !a.starts_with('-') && Path::new(a).is_file()).collect()
+fn launch_info() -> launch::Launch {
+    only_files(launch::parse_args(std::env::args()))
+}
+
+fn only_files(mut l: launch::Launch) -> launch::Launch {
+    l.paths.retain(|p| Path::new(p).is_file());
+    l
+}
+
+/// Folders Hexdrop created for exam form packs; files can only be saved into these.
+#[derive(Default)]
+struct Folders(std::sync::Mutex<std::collections::HashSet<std::path::PathBuf>>);
+
+/// Makes a new folder in Downloads (numbered if the name is taken) for an exam form pack.
+#[tauri::command]
+fn make_folder(state: tauri::State<Folders>, name: String) -> Result<String, String> {
+    let dir = files::new_folder(&files::fallback_dir(), &name)?;
+    state.0.lock().unwrap().insert(dir.clone());
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Saves the raw body as `x-name` inside `x-folder`, a folder made by `make_folder`.
+#[tauri::command]
+async fn save_in_folder(state: tauri::State<'_, Folders>, request: Request<'_>) -> Result<String, String> {
+    let header = |k: &str| -> Result<String, String> {
+        let v = request.headers().get(k).ok_or_else(|| format!("missing {k}"))?;
+        percent_decode(v.to_str().map_err(|e| e.to_string())?)
+    };
+    let folder = std::path::PathBuf::from(header("x-folder")?);
+    if !state.0.lock().unwrap().contains(&folder) {
+        return Err("Hexdrop can only save into folders it made".into());
+    }
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected file bytes".into()) };
+    files::save_in(&folder, &header("x-name")?, bytes)
 }
 
 #[tauri::command]
@@ -143,9 +177,19 @@ fn percent_decode(s: &str) -> Result<String, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // a second launch (another right-click, "Open with") hands its files to the open window
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let _ = app.emit("open-files", only_files(launch::parse_args(argv)));
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(Outputs::default())
+        .manage(Folders::default())
         .invoke_handler(tauri::generate_handler![
             file_meta,
             read_file,
@@ -154,14 +198,24 @@ pub fn run() {
             create_output,
             write_output_at,
             discard_output,
-            initial_files,
+            launch_info,
+            make_folder,
+            save_in_folder,
             reveal,
             open_file,
             image_info,
             image_process,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running Hexdrop");
+    app.run(|_app, _event| {
+        // Finder's "Open With → Hexdrop"
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = _event {
+            let paths = urls.iter().filter_map(|u| launch::path_from_url(u.as_str())).collect();
+            let _ = _app.emit("open-files", only_files(launch::Launch { action: None, paths }));
+        }
+    });
 }
 
 #[cfg(test)]

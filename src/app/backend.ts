@@ -1,6 +1,7 @@
 /** Everything the window asks of the computer. The Tauri version talks to Rust; tests use a fake. */
 
 export interface FileMeta { path: string; name: string; size: number }
+export interface Launch { action: string | null; paths: string[] }
 export interface Saved { path: string; fellBack: boolean }
 
 export interface ImageJob {
@@ -28,10 +29,13 @@ export interface Backend {
   imageInfo(bytes: Uint8Array): Promise<{ width: number; height: number; format: string }>
   image(bytes: Uint8Array, job: ImageJob): Promise<ImageResult>
   pickFiles(): Promise<string[]>
-  /** Files Hexdrop was opened with. */
-  initialFiles(): Promise<string[]>
-  /** Calls back with dropped paths; `hovering` drives the drop overlay. Returns an unsubscribe. */
-  onDrop(cb: (paths: string[]) => void, hovering: (on: boolean) => void): () => void
+  /** Files Hexdrop was opened with, and the right-click choice if any. */
+  launch(): Promise<Launch>
+  /** Calls back with dropped paths, or files sent by another launch / Finder; `hovering` drives the drop overlay. */
+  onDrop(cb: (paths: string[], action?: string | null) => void, hovering: (on: boolean) => void): () => void
+  /** A new folder in Downloads for an exam form pack; returns its path. */
+  makeFolder(name: string): Promise<string>
+  saveInFolder(folder: string, name: string, bytes: Uint8Array): Promise<string>
 }
 
 export function isTauri(): boolean {
@@ -69,33 +73,40 @@ export function tauriBackend(): Backend {
       const head = new DataView(reply.buffer, reply.byteOffset, 16)
       return { width: head.getUint32(0, true), height: head.getUint32(4, true), quality: head.getUint32(8, true), bytes: reply.slice(16) }
     },
-    initialFiles: () => call('initial_files'),
+    launch: () => call('launch_info'),
+    makeFolder: (name) => call('make_folder', { name }),
+    saveInFolder: (folder, name, bytes) => call('save_in_folder', bytes, { 'x-folder': enc(folder), 'x-name': enc(name) }),
     pickFiles: async () => {
       const { open } = await import('@tauri-apps/plugin-dialog')
       const picked = await open({ multiple: true, directory: false })
       return picked == null ? [] : Array.isArray(picked) ? picked : [picked]
     },
     onDrop: (cb, hovering) => {
-      let off: (() => void) | null = null
+      const offs: (() => void)[] = []
       let cancelled = false
+      const keep = (u: () => void) => { if (cancelled) u(); else offs.push(u) }
       void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
         getCurrentWebview().onDragDropEvent((e) => {
           const p = e.payload
           if (p.type === 'enter' || p.type === 'over') hovering(true)
           else if (p.type === 'leave') hovering(false)
           else if (p.type === 'drop') { hovering(false); if (p.paths.length) cb(p.paths) }
-        }).then((u) => { if (cancelled) u(); else off = u }),
+        }).then(keep),
       )
-      return () => { cancelled = true; off?.() }
+      void import('@tauri-apps/api/event').then(({ listen }) =>
+        listen<Launch>('open-files', (e) => { if (e.payload.paths.length) cb(e.payload.paths, e.payload.action) }).then(keep),
+      )
+      return () => { cancelled = true; offs.forEach((u) => u()) }
     },
   }
 }
 
 /** A memory-only stand-in, for tests and for opening the UI in a plain browser. */
-export function memoryBackend(files: Record<string, Uint8Array> = {}): Backend & { files: Map<string, Uint8Array>; saved: { input: string; what: string; ext: string; path: string }[]; drop(paths: string[]): void } {
+export function memoryBackend(files: Record<string, Uint8Array> = {}, launchWith: Launch = { action: null, paths: [] }): Backend & { files: Map<string, Uint8Array>; saved: { input: string; what: string; ext: string; path: string }[]; folders: string[]; drop(paths: string[], action?: string | null): void } {
   const store = new Map(Object.entries(files))
+  const folders: string[] = []
   const saved: { input: string; what: string; ext: string; path: string }[] = []
-  let dropCb: ((paths: string[]) => void) | null = null
+  let dropCb: ((paths: string[], action?: string | null) => void) | null = null
   const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p
   const save = async (input: string, what: string, ext: string, bytes: Uint8Array) => {
     const dir = input.includes('/') ? input.slice(0, input.lastIndexOf('/') + 1) : ''
@@ -108,7 +119,8 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}): Backend &
   return {
     files: store,
     saved,
-    drop: (paths) => dropCb?.(paths),
+    folders,
+    drop: (paths, action) => dropCb?.(paths, action),
     meta: async (paths) => paths.map((path) => {
       const b = store.get(path)
       return b ? { path, meta: { path, name: nameOf(path), size: b.length } } : { path, error: 'File not found' }
@@ -140,7 +152,9 @@ export function memoryBackend(files: Record<string, Uint8Array> = {}): Backend &
       width: job.resize?.width ?? 100, height: job.resize?.height ?? 100, quality: job.quality ?? 85,
     }),
     pickFiles: async () => [],
-    initialFiles: async () => [],
+    launch: async () => launchWith,
+    makeFolder: async (name) => { const path = `/Downloads/${name}`; folders.push(path); return path },
+    saveInFolder: async (folder, name, bytes) => { const path = `${folder}/${name}`; store.set(path, bytes); return path },
     onDrop: (cb) => { dropCb = cb; return () => { dropCb = null } },
   }
 }
