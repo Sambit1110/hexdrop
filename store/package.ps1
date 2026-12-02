@@ -11,7 +11,7 @@ Remove-Item $layout -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path (Join-Path $layout 'Assets') | Out-Null
 
 Copy-Item 'src-tauri/target/release/hexdrop.exe' $layout
-foreach ($f in 'Square44x44Logo.png', 'Square150x150Logo.png', 'Square310x310Logo.png', 'StoreLogo.png') {
+foreach ($f in 'Square44x44Logo.png', 'Square150x150Logo.png', 'StoreLogo.png') {
   Copy-Item "src-tauri/icons/$f" (Join-Path $layout "Assets/$f")
 }
 (Get-Content 'store/AppxManifest.xml' -Raw).Replace('{VERSION}', $version) |

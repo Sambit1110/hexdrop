@@ -36,9 +36,7 @@
         Description="Drop a file, do anything with it"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png">
-        <uap:DefaultTile Square310x310Logo="Assets\Square310x310Logo.png" />
-      </uap:VisualElements>
+        Square44x44Logo="Assets\Square44x44Logo.png" />
 
       <Extensions>
         <!-- "Open with → Hexdrop" plus two right-click verbs; never changes which app opens a file by default -->
