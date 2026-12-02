@@ -1,5 +1,6 @@
 mod files;
 mod launch;
+mod scan;
 mod imaging;
 
 use std::path::Path;
@@ -158,6 +159,24 @@ async fn image_process(request: Request<'_>) -> Result<Response, String> {
     Ok(Response::new(reply))
 }
 
+/// Straightens and cleans one photographed page. Job JSON in `x-job`, photo as the raw body;
+/// replies with a 16-byte header (u32 width, height, 0, 0, little-endian) then the JPEG.
+#[tauri::command]
+async fn scan_page(request: Request<'_>) -> Result<Response, String> {
+    let job: scan::ScanJob = {
+        let v = request.headers().get("x-job").ok_or("missing x-job")?;
+        serde_json::from_str(&percent_decode(v.to_str().map_err(|e| e.to_string())?)?).map_err(|e| e.to_string())?
+    };
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected image bytes".into()) };
+    let page = scan::straighten(bytes, &job)?;
+    let mut reply = Vec::with_capacity(page.jpeg.len() + 16);
+    for n in [page.width, page.height, 0, 0] {
+        reply.extend_from_slice(&n.to_le_bytes());
+    }
+    reply.extend_from_slice(&page.jpeg);
+    Ok(Response::new(reply))
+}
+
 fn percent_decode(s: &str) -> Result<String, String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -205,6 +224,7 @@ pub fn run() {
             open_file,
             image_info,
             image_process,
+            scan_page,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Hexdrop");

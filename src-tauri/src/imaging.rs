@@ -45,7 +45,7 @@ use std::io::Cursor;
 const UNREADABLE: &str = "This file isn't an image Hexdrop can read. Try a JPG, PNG or WebP.";
 
 /// Decodes and turns the picture upright using its EXIF orientation (phones store portraits sideways).
-fn decode(bytes: &[u8]) -> Result<(DynamicImage, String), String> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<(DynamicImage, String), String> {
     let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| UNREADABLE.to_string())?;
     let format = reader.format().map(|f| format!("{f:?}").to_lowercase()).ok_or(UNREADABLE)?;
     let mut decoder = reader.into_decoder().map_err(|_| UNREADABLE.to_string())?;
@@ -89,7 +89,7 @@ fn prepare(bytes: &[u8], job: &Job) -> Result<RgbImage, String> {
 }
 
 /// Composites any transparency onto white, since JPEGs and most forms don't allow it.
-fn flatten(img: &DynamicImage) -> RgbImage {
+pub(crate) fn flatten(img: &DynamicImage) -> RgbImage {
     let rgba = img.to_rgba8();
     RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
         let [r, g, b, a] = rgba.get_pixel(x, y).0;
@@ -101,7 +101,7 @@ fn flatten(img: &DynamicImage) -> RgbImage {
 
 /// For photos of signatures and thumb prints: grey, shadowy paper becomes white and the ink
 /// becomes crisp, keeping its colour (blue ink stays blue).
-fn clean(img: &mut RgbImage) {
+pub(crate) fn clean(img: &mut RgbImage) {
     let luma = |p: &image::Rgb<u8>| (p[0] as u32 * 299 + p[1] as u32 * 587 + p[2] as u32 * 114) / 1000;
     let mut hist = [0u32; 256];
     for p in img.pixels() {
