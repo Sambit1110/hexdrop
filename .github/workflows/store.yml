@@ -1,0 +1,48 @@
+name: Microsoft Store package
+
+# Makes the MSIX to upload in Partner Center. Runs for every release tag, or by hand from the
+# Actions tab ("Run workflow"). The package is kept as a download on the workflow run, not on the
+# public release, because it only installs once the Store has signed it.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Hexdrop
+        run: npx tauri build --no-bundle
+
+      - name: Make the Store package
+        shell: pwsh
+        run: ./store/package.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hexdrop-store-msix
+          path: out/*.msix
+          if-no-files-found: error
