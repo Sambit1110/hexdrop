@@ -17,6 +17,8 @@ export interface Preset {
   maxKb: number
   /** Photos of paper (signatures, thumb prints) get the clean-up step by default. */
   clean?: boolean
+  /** The form wants the name and the date printed under the photo (NEET does). */
+  nameDate?: boolean
   note?: string
 }
 
@@ -55,8 +57,8 @@ export const EXAMS: Exam[] = [
   {
     id: 'neet', name: 'NEET', detail: 'NTA',
     presets: [
-      { id: 'neet-photo', item: 'photo', label: 'Passport-size photo', width: 350, height: 450, minKb: 10, maxKb: 200 },
-      { id: 'neet-postcard', item: 'photo', label: 'Postcard-size photo (4×6 in)', width: 1200, height: 1800, minKb: 10, maxKb: 200 },
+      { id: 'neet-photo', item: 'photo', label: 'Passport-size photo', width: 350, height: 450, minKb: 10, maxKb: 200, nameDate: true, note: 'With your name and the date the photo was taken printed below it.' },
+      { id: 'neet-postcard', item: 'photo', label: 'Postcard-size photo (4×6 in)', width: 1200, height: 1800, minKb: 10, maxKb: 200, nameDate: true, note: 'With your name and the date the photo was taken printed below it.' },
       { id: 'neet-signature', item: 'signature', label: 'Signature', width: 350, height: 150, minKb: 4, maxKb: 30, clean: true },
       { id: 'neet-thumb', item: 'thumb', label: 'Left thumb impression', width: 350, height: 350, minKb: 10, maxKb: 200, clean: true },
     ],
