@@ -15,11 +15,17 @@ const files = [
     nm(`tesseract.js-core/${n}.wasm.js`), out(`tesseract/core/${n}.wasm.js`),
   ]),
   [nm('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'), out('tesseract/lang/eng.traineddata.gz')],
+  // white backgrounds: Google's selfie segmenter (Apache-2.0), kept in the repo under assets/models
+  [join(root, 'assets/models/selfie_segmenter.tflite'), out('mediapipe/selfie_segmenter.tflite')],
 ]
 
 // pdf.js: character maps (Indian and East Asian fonts), the 14 standard fonts, colour profiles,
 // and the WebAssembly decoders for JPEG 2000 and JBIG2 images common in scanned PDFs
-const dirs = ['cmaps', 'standard_fonts', 'iccs', 'wasm'].map((d) => [nm(`pdfjs-dist/${d}`), out(`pdfjs/${d}`)])
+const dirs = [
+  ...['cmaps', 'standard_fonts', 'iccs', 'wasm'].map((d) => [nm(`pdfjs-dist/${d}`), out(`pdfjs/${d}`)]),
+  // MediaPipe's WebAssembly runtime for the segmenter
+  [nm('@mediapipe/tasks-vision/wasm'), out('mediapipe/wasm')],
+]
 
 for (const [from, to] of files) {
   if (!existsSync(from)) throw new Error(`Missing ${from}. Run npm install.`)
