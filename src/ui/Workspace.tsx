@@ -5,6 +5,8 @@ import { action, actionsFor, type ActionId } from '@/domain/actions'
 import type { Kind } from '@/domain/kinds'
 import { TOOLS } from '@/tools'
 import { Mark } from './kit'
+import { ToolIcon } from './icons'
+import { useEffect, useState } from 'react'
 
 const ICON: Record<Kind, typeof File> = { pdf: FileText, image: ImageIcon, video: Film, audio: Music, other: File }
 
@@ -26,10 +28,9 @@ export function Workspace({ files, open, start, outputs, backend, onOpen, onDone
         <h2 className="ui px-5 pb-2 text-[var(--muted)]">Your files</h2>
         <ul aria-label="Your files" className="min-h-0 flex-1 overflow-y-auto px-3">
           {files.map((f) => {
-            const Icon = ICON[f.kind]
             return (
               <li key={f.path} className="group flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-[var(--raised)]">
-                <Icon className="mt-0.5 size-[18px] shrink-0 text-[var(--muted)]" aria-hidden />
+                <Thumb item={f} backend={backend} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px]" title={f.path}>{f.name}</p>
                   <p className="text-[12px] text-[var(--muted)] tnum">{sizeText(f.size)}</p>
@@ -74,7 +75,8 @@ export function Workspace({ files, open, start, outputs, backend, onOpen, onDone
                 {actions.map((a, i) => (
                   <li key={a.id}>
                     <button type="button" onClick={() => onOpen(a.id)}
-                      className={`card flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:border-[var(--fg)] ${i === 0 ? 'border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]' : ''}`}>
+                      className={`card flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:border-[var(--fg)] ${i === 0 ? 'border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]' : ''}`}>
+                      <ToolIcon id={a.id} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-medium">{a.label}</span>
                         <span className="block text-[13px] text-[var(--muted)]">{a.hint}</span>
@@ -90,6 +92,25 @@ export function Workspace({ files, open, start, outputs, backend, onOpen, onDone
       </main>
     </div>
   )
+}
+
+/** A small picture of the file: the photo itself for images, an icon for everything else. */
+function Thumb({ item, backend }: { item: Item; backend: Backend }) {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    if (item.kind !== 'image' || item.problem || item.size > 20_000_000 || typeof URL.createObjectURL !== 'function') return
+    let url = ''
+    let live = true
+    backend.read(item.path).then((b) => {
+      url = URL.createObjectURL(new Blob([b as BlobPart]))
+      if (live) setSrc(url)
+    }, () => {})
+    return () => { live = false; if (url) URL.revokeObjectURL(url) }
+  }, [item, backend])
+  const Icon = ICON[item.kind]
+  return src
+    ? <img src={src} alt="" className="size-10 shrink-0 rounded-lg border border-[var(--rule)] object-cover" />
+    : <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--rule)] bg-[var(--raised)] text-[var(--muted)]" aria-hidden><Icon className="size-[18px]" /></span>
 }
 
 function describe(a: ReturnType<typeof action>): string {
